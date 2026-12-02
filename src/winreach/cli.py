@@ -144,6 +144,24 @@ def cmd_status(_args) -> int:
     return 0
 
 
+def cmd_log(args) -> int:
+    """Show what the assistant did on this PC, most recent last."""
+    from winreach import actionlog
+
+    entries = actionlog.recent(args.count)
+    if not entries:
+        print(f"No actions recorded yet ({actionlog.path()}).")
+        return 0
+    for e in entries:
+        args_text = ", ".join(f"{k}={v!r}" for k, v in e.get("args", {}).items())
+        status = "ok " if e.get("ok") else "ERR"
+        line = f"{e.get('time', '')[:19]}  {status} {e.get('tool')}({args_text})"
+        if e.get("error"):
+            line += f"  -> {e['error']}"
+        print(line)
+    return 0
+
+
 def cmd_client_config(args) -> int:
     """Print what the other computer needs to connect. Contains the key."""
     cfg = config.load()
@@ -195,6 +213,10 @@ def main(argv: list[str] | None = None) -> int:
     sub.add_parser("restart", help="restart the background server").set_defaults(func=cmd_restart)
     sub.add_parser("uninstall", help="stop the server and remove start-at-login").set_defaults(func=cmd_uninstall)
     sub.add_parser("status", help="show settings and whether the server runs").set_defaults(func=cmd_status)
+
+    p = sub.add_parser("log", help="show the assistant's recent actions on this PC")
+    p.add_argument("-n", "--count", type=int, default=30)
+    p.set_defaults(func=cmd_log)
 
     p = sub.add_parser("client-config", help="print the settings the other computer needs (contains the key)")
     p.add_argument("--name", default="windows-pc", help="name for this PC in the client")

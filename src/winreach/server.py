@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+import functools
+import inspect
 import json
 import logging
 import os
@@ -14,7 +16,7 @@ from mcp.server.mcpserver import MCPServer
 from mcp.server.mcpserver.exceptions import ToolError
 from mcp.server.mcpserver.utilities.types import Image
 
-from winreach import __version__
+from winreach import __version__, actionlog
 from winreach.config import LOOPBACK, Config, resolve_host
 from winreach.tools import files, jobs, shell
 
@@ -38,25 +40,41 @@ def _json(data) -> str:
 def build(cfg: Config) -> MCPServer:
     server = MCPServer(name="winreach", version=__version__, instructions=INSTRUCTIONS)
 
-    def tool_errors(fn):
-        """Turn expected failures into tool errors the model can read."""
-        import functools
+    def logged(fn):
+        """Record each call in the action log, and turn expected failures into tool errors the model can read."""
 
         @functools.wraps(fn)
         def wrapper(*args, **kwargs):
+            start = time.monotonic()
+            error = None
             try:
                 return fn(*args, **kwargs)
+            except ToolError as e:
+                error = str(e)
+                raise
             except (jobs.JobError, files.FileError, OSError, ValueError) as e:
-                raise ToolError(str(e)) from None
+                error = str(e)
+                raise ToolError(error) from None
             except Exception as e:  # desktop errors and anything Windows raises
+                error = f"{type(e).__name__}: {e}"
                 if type(e).__name__ == "DesktopError":
                     raise ToolError(str(e)) from None
                 raise
+            finally:
+                sig = inspect.signature(fn)
+                given = {
+                    name: value
+                    for name, value in sig.bind_partial(*args, **kwargs).arguments.items()
+                    if value != sig.parameters[name].default  # keep the log to what was chosen
+                }
+                actionlog.record(fn.__name__, given, error is None, time.monotonic() - start, error)
 
         return wrapper
 
-    def tool(fn):
-        return server.tool()(tool_errors(fn))
+    def tool(fn=None, *, structured_output=None):
+        if fn is None:
+            return lambda f: tool(f, structured_output=structured_output)
+        return server.tool(structured_output=structured_output)(logged(fn))
 
     # ------------------------------------------------------------ system
 
@@ -218,17 +236,14 @@ def _add_desktop_tools(server: MCPServer, tool) -> None:
         """The displays, with their position on the virtual desktop in pixels."""
         return _json([d.__dict__ | {"width": d.width, "height": d.height} for d in desktop.displays()])
 
-    @server.tool(structured_output=False)
+    @tool(structured_output=False)
     def screenshot(display: int = -1, left: int = 0, top: int = 0, right: int = 0, bottom: int = 0, max_width: int = 1600):
         """Take a screenshot. display=-1 captures every display; 0 is the main one.
         Or give left/top/right/bottom (screen pixels) to capture just that area at full detail.
         The note says how to turn image pixels into screen coordinates for click."""
-        try:
-            check_unlocked()
-            region = (left, top, right, bottom) if right > left and bottom > top else None
-            data, note = desktop.screenshot(None if display < 0 else display, region, max_width)
-        except desktop.DesktopError as e:
-            raise ToolError(str(e)) from None
+        check_unlocked()
+        region = (left, top, right, bottom) if right > left and bottom > top else None
+        data, note = desktop.screenshot(None if display < 0 else display, region, max_width)
         return [Image(data=data, format="jpeg"), note]
 
     @tool

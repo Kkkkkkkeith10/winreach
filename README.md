@@ -3,6 +3,10 @@
 Let an AI assistant on another computer use your Windows PC: run commands, read and write
 files, run long jobs in the background, see the screen, and use the mouse and keyboard.
 
+![Claude on a Mac typing into Notepad on a Windows PC and running a background job there](docs/demo.gif)
+
+*Recorded with [examples/demo.py](examples/demo.py): every keystroke and the job were sent from a Mac.*
+
 winreach is an [MCP](https://modelcontextprotocol.io) server. You run it on the Windows PC, and an
 MCP client such as Claude Code on your Mac connects to it over your private network.
 
@@ -40,6 +44,21 @@ job_wait    {"id": "...", "seconds": 60}                      → {"state": "fin
 Each job runs under its own small runner process, separate from the server, so a job keeps going
 and its result is kept even if the server restarts.
 
+### Action log
+
+Every tool call is recorded on the PC, so you can check afterwards what the assistant did:
+
+```
+> winreach log -n 4
+2026-12-03T08:36:47  ok  type_text(text='  > build finished\n')
+2026-12-03T08:36:48  ok  type_text(text='  exit code 0\n')
+2026-12-03T08:36:49  ok  job_remove(job_id='20261203-083641-701cee')
+2026-12-03T08:36:50  ok  kill_process(pid=37128)
+```
+
+The log is `%USERPROFILE%\.winreach\actions.log`, one JSON object per line. Long values such as
+file contents are replaced by their length, and the key is never written.
+
 ### Other details
 
 - **Any language.** `type_text` types Chinese, emoji and accented text; command output is UTF-8.
@@ -68,8 +87,8 @@ On the Mac, run the `claude mcp add ...` line it prints, or paste the JSON into 
 
 If Windows Firewall asks, allow Python on private networks.
 
-Other commands: `winreach status`, `winreach restart`, `winreach uninstall`, `winreach serve` (run in
-the current window, for debugging). Settings live in `%USERPROFILE%\.winreach\config.toml` and the
+Other commands: `winreach status`, `winreach log`, `winreach restart`, `winreach uninstall`,
+`winreach serve` (run in the current window, for debugging). Settings live in `%USERPROFILE%\.winreach\config.toml` and the
 log in `server.log` next to it.
 
 ## Security
@@ -84,6 +103,7 @@ Anyone with the key can do anything your Windows account can do. So:
   blocks its input into programs running as administrator.
 - **Desktop control can be turned off** with `winreach init --no-desktop` (commands and files
   still work).
+- **Every action is logged** on the PC (see [Action log](#action-log)).
 - **There is no on-screen warning** when the assistant uses the mouse and keyboard. If someone may
   be using the PC, prefer commands and files, or turn desktop control off.
 
@@ -103,8 +123,14 @@ uv sync
 uv run pytest
 ```
 
-The tests for commands, jobs, files, settings and the key check run on macOS, Linux and Windows.
-The desktop tools need Windows and were tested by hand.
+The tests run on Windows, macOS and Linux. The desktop tests move the
+mouse and type, so they only run on a real Windows desktop when asked:
+
+```powershell
+$env:WINREACH_DESKTOP_TESTS = "1"; uv run pytest tests/test_desktop_windows.py
+```
+
+Run them on an unlocked PC that nobody is using at the time; they open and close Notepad.
 
 ## Thanks
 
