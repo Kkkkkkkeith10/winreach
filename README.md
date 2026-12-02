@@ -1,5 +1,7 @@
 # winreach
 
+[![tests](https://github.com/Kkkkkkkeith10/winreach/actions/workflows/tests.yml/badge.svg)](https://github.com/Kkkkkkkeith10/winreach/actions/workflows/tests.yml)
+
 Let an AI assistant on another computer use your Windows PC: run commands, read and write
 files, run long jobs in the background, see the screen, and use the mouse and keyboard.
 
@@ -123,7 +125,7 @@ uv sync
 uv run pytest
 ```
 
-The tests run on Windows, macOS and Linux. The desktop tests move the
+The tests run on Windows, macOS and Linux, on GitHub for every push. The desktop tests move the
 mouse and type, so they only run on a real Windows desktop when asked:
 
 ```powershell
