@@ -1,0 +1,31 @@
+[project]
+name = "winreach"
+version = "0.1.0"
+description = "Let an AI assistant on another computer use this Windows PC: commands, files, long-running jobs, screen, mouse and keyboard, over MCP."
+readme = "README.md"
+license = "MIT"
+license-files = ["LICENSE"]
+requires-python = ">=3.11"
+dependencies = [
+    "mcp>=2.3,<3",
+    "pillow>=10",
+    "psutil>=5.9",
+]
+keywords = ["mcp", "windows", "remote", "automation", "claude"]
+classifiers = [
+    "Operating System :: Microsoft :: Windows",
+    "Programming Language :: Python :: 3",
+]
+
+[project.scripts]
+winreach = "winreach.cli:main"
+
+[dependency-groups]
+dev = ["pytest>=8"]
+
+[build-system]
+requires = ["hatchling>=1.26"]
+build-backend = "hatchling.build"
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
